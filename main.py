@@ -188,6 +188,26 @@ def validate_line(line):
             "entry line must end with terminal punctuation (. ! or ?)"
         )
 
+    # One sentence, not two: terminal punctuation in the body of
+    # the line (everything before the final character), followed
+    # by a space and a capital letter, means a second sentence has
+    # started.  An optional closing quote or bracket between the
+    # punctuation and the space still counts, so '." Next' is
+    # caught too.  The entry itself is unaffected: its only
+    # mid-line punctuation is commas and quotation marks, and its
+    # sole full stop is the final character excluded here.
+    body = line[:-1]
+    for index, char in enumerate(body):
+        if char not in TERMINAL_PUNCTUATION:
+            continue
+        rest = body[index + 1:].lstrip("\"')")
+        if len(rest) >= 2 and rest[0] == " " and rest[1].isupper():
+            raise ValueError(
+                "entry line must be a single sentence; found a "
+                "second sentence starting at character %d"
+                % (index + 1)
+            )
+
     # UTF-8 round-trip: encode the line and decode it back, then
     # require an exact match.  This proves the bytes written to
     # disk will represent precisely this sentence, with no
@@ -266,12 +286,13 @@ def main():
     entry_path = write_entry(line, output_dir)
 
     # A short confirmation for whoever ran the program by hand,
-    # including the counts that prove the line is inside the
-    # brief's limits.  This goes to stdout only; the entry file
-    # itself contains nothing but the sentence.
+    # including both counts against their limits, so the headroom
+    # under the brief is visible at a glance.  This goes to stdout
+    # only; the entry file itself contains nothing but the
+    # sentence.
     print(
-        "wrote %s (%d words, %d characters)"
-        % (entry_path, count_words(line), len(line))
+        "wrote %s (%d/%d words, %d/%d characters)"
+        % (entry_path, count_words(line), MAX_WORDS, len(line), MAX_CHARS)
     )
     return 0
 
